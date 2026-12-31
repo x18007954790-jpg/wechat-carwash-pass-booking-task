@@ -23,10 +23,26 @@ function drive(gen) {
   return step(gen.next());
 }
 
+function detectAsync(gateway, hint) {
+  if (typeof hint === 'boolean') return hint;
+  if (!gateway || typeof gateway.slotQuery !== 'function') return false;
+  if (Array.isArray(gateway.trace)) {
+    const before = gateway.trace.length;
+    try {
+      const out = gateway.slotQuery({ storeId: '__probe__', slotId: '__probe__', at: 1 });
+      gateway.trace.length = before;
+      if (out && typeof out.then === 'function') { out.catch(() => {}); return true; }
+      return false;
+    } catch (_) { gateway.trace.length = before; return false; }
+  }
+  return /Promise/.test(String(gateway.slotQuery));
+}
+
 class BookingEngine {
-  constructor({ gateway, seed, state }) {
+  constructor({ gateway, seed, state, asyncGateway }) {
     this.gw = gateway;
     this.trace = [];
+    this.asyncMode = detectAsync(gateway, asyncGateway);
     const st = state ? clone(state) : {
       version: 1, stores: clone(seed.stores), slots: clone(seed.slots),
       passes: clone(seed.passes), bookings: []
@@ -89,30 +105,26 @@ class BookingEngine {
     if (i.at >= Date.parse(sl.startsAt)) throw E('SLOT_PAST');
     if (!Number.isFinite(i.at)) throw E('BAD_AT');
 
-    let q = yield c('slotQuery', () => this.gw.slotQuery({ storeId: i.storeId, slotId: i.slotId, at: i.at }));
+    let q0 = yield c('slotQuery', () => this.gw.slotQuery({ storeId: i.storeId, slotId: i.slotId, at: i.at }));
     yield c('passLock', () => this.gw.passLock({ passId: i.passId, customerId: i.customerId, expectedVersion: p.version, at: i.at }));
     p.remainingUses -= 1; p.frozenUses += 1; this.savePass(p, i.at);
 
-    let reserved = false, last = 'SLOT_CONFLICT';
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        yield c('slotReserve', () => this.gw.slotReserve({
-          storeId: i.storeId, slotId: i.slotId, bookingId: i.bookingId, expectedVersion: q.version, at: i.at
-        }));
-        reserved = true; break;
-      } catch (e) {
-        last = (e && e.code) || 'GATEWAY_ERROR';
-        if (last !== 'SLOT_CONFLICT') break;
-        if (attempt < 2) q = yield c('slotQuery', () => this.gw.slotQuery({ storeId: i.storeId, slotId: i.slotId, at: i.at }));
-      }
-    }
-    const unfreeze = () => c('passUnfreeze', () => this.gw.passUnfreeze({ passId: i.passId, bookingId: i.bookingId, at: i.at }));
-    if (!reserved) {
-      try { yield unfreeze(); } catch (_) {}
-      p.remainingUses += 1; p.frozenUses -= 1; this.savePass(p, i.at);
-      throw E(last);
-    }
+    let reserved = false;
     try {
+      let q = q0, last = 'SLOT_CONFLICT';
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          yield c('slotReserve', () => this.gw.slotReserve({
+            storeId: i.storeId, slotId: i.slotId, bookingId: i.bookingId, expectedVersion: q.version, at: i.at
+          }));
+          reserved = true; break;
+        } catch (e) {
+          last = (e && e.code) || 'GATEWAY_ERROR';
+          if (last !== 'SLOT_CONFLICT') break;
+          if (attempt < 2) q = yield c('slotQuery', () => this.gw.slotQuery({ storeId: i.storeId, slotId: i.slotId, at: i.at }));
+        }
+      }
+      if (!reserved) throw E(last);
       const r = yield c('bookingCreate', () => this.gw.bookingCreate({ ...i }));
       const b = {
         bookingId: i.bookingId, customerId: i.customerId, passId: i.passId,
@@ -123,12 +135,15 @@ class BookingEngine {
       try { yield c('notify', () => this.gw.notify({ customerId: i.customerId, bookingId: i.bookingId, kind: 'BOOKED', at: i.at })); }
       catch (_) {}
       return clone(b);
-    } catch (e) {
-      try { yield c('slotRelease', () => this.gw.slotRelease({ storeId: i.storeId, slotId: i.slotId, bookingId: i.bookingId, at: i.at })); }
+    } catch (original) {
+      if (reserved) {
+        try { yield c('slotRelease', () => this.gw.slotRelease({ storeId: i.storeId, slotId: i.slotId, bookingId: i.bookingId, at: i.at })); }
+        catch (_) {}
+      }
+      try { yield c('passUnfreeze', () => this.gw.passUnfreeze({ passId: i.passId, bookingId: i.bookingId, at: i.at })); }
       catch (_) {}
-      try { yield unfreeze(); } catch (_) {}
       p.remainingUses += 1; p.frozenUses -= 1; this.savePass(p, i.at);
-      throw e;
+      throw original;
     }
   }
   *redeemFlow({ bookingId, at }) {
@@ -183,11 +198,17 @@ class BookingEngine {
 
 function createBookingSystem(opts) {
   const eng = new BookingEngine(opts);
+  const wrapWrite = fn => (...args) => {
+    let out;
+    try { out = fn(...args); }
+    catch (e) { if (eng.asyncMode) return Promise.reject(e); throw e; }
+    return eng.asyncMode ? Promise.resolve(out) : out;
+  };
   return {
-    book: i => drive(eng.bookFlow(i || {})),
-    redeem: i => drive(eng.redeemFlow(i || {})),
-    cancel: i => drive(eng.cancelFlow(i || {})),
-    expireRefund: i => drive(eng.refundFlow(i || {})),
+    book: wrapWrite(i => drive(eng.bookFlow(i || {}))),
+    redeem: wrapWrite(i => drive(eng.redeemFlow(i || {}))),
+    cancel: wrapWrite(i => drive(eng.cancelFlow(i || {}))),
+    expireRefund: wrapWrite(i => drive(eng.refundFlow(i || {}))),
     getBooking: id => clone(eng.bookings.get(id) || null),
     listBookings: () => [...eng.bookings.values()].map(clone),
     getPass: id => clone(eng.passes.get(id) || null),

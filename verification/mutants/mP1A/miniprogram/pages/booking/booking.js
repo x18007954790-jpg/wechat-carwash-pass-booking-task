@@ -14,7 +14,11 @@ function settle(promiseOrValue, onOk, onErr) {
 Page({
   data: { bookings: [], passes: [], error: '', loading: false, submitting: false },
   onLoad() {
-    this.system = createBookingSystem({ gateway: createMiniProgramGateway(wx), seed: SEED });
+    // Real wx.request gateway is Promise-based; explicit hint avoids any
+    // construction-time probe request before the user taps "预约".
+    this.system = createBookingSystem({
+      gateway: createMiniProgramGateway(wx), seed: SEED, asyncGateway: true
+    });
     this.pending = Object.create(null);
     this.setData({ bookings: this.system.listBookings(), passes: this.system.exportState().passes });
   },

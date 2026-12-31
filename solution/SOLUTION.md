@@ -14,9 +14,10 @@
 ## 关键实现要点
 
 - **生成器 + `drive()`**：业务流以 `yield {step, call}` 声明网关步骤；`drive()` 检测返回值是否为 thenable，同一份流程代码在同步网关与真实 `wx.request` Promise 网关下产生一致快照、错误码与调用顺序。
-- **trace 口径**：`invoke()` 在调用发起时写入 `{op, step, result}`，结算时改为 `OK` 或错误码；同步/异步路径的 trace 序列逐项一致。
+- **Promise API 形态**：`detectAsyncGateway` 判定网关形态（对带 trace 的脚本网关用只读探测并截断探测 trace；页面传 `asyncGateway: true` 避免探测 `wx.request`）；`wrapWrite` 保证 Promise 网关下四个写方法无论成功、幂等早返还是前置校验失败都返回 Promise（同步网关仍同步返回/抛错）。
+- **trace 口径**：`step()` 在调用发起时写入 `{op, step, result}`，结算时改为 `OK` 或错误码；同步/异步路径的 trace 序列逐项一致。
 - **并发一致性**：`slotQuery` 取版本号 → `passLock(expectedVersion=pass.version)` 冻结次数 → `slotReserve(expectedVersion=query.version)`；遇到 `SLOT_CONFLICT` 重新查询并重试，总计最多 3 次。
-- **失败补偿**：`SLOT_FULL` / 3 次冲突耗尽后调用 `passUnfreeze`；`bookingCreate` 失败按 `slotRelease → passUnfreeze` 补偿；`cancel` 中 `passUnfreeze` 失败时重新 `slotQuery + slotReserve` 恢复车位占用。
+- **统一失败补偿**：`passLock` 之后直到 `bookingCreate` 成功之前的所有失败（含重试期 `slotQuery` 失败、`SLOT_FULL`、3 次冲突耗尽、`bookingCreate` 失败、补偿调用本身失败）都在单一 `try/catch` 中按已占车位情况尝试 `slotRelease → passUnfreeze`，无条件回退本地次卡的 `frozenUses`/`remainingUses`/`status`，并抛出原始错误码；`cancel` 中 `passUnfreeze` 失败时重新 `slotQuery + slotReserve` 恢复车位占用。
 - **过期退卡**：未过期 → `PASS_NOT_EXPIRED`；仍有冻结预约 → `PASS_HAS_ACTIVE_HOLDS`；已退款幂等返回；否则按 `remainingUses × unitPriceCents` 调用 `refund`。
 - **页面 Promise 兼容**：`settle()` 同时接受同步结果与 Promise；同一 `bookingId` 在途时拒绝重复点击；失败时展示 `预约失败：<错误码>` 并保留既有列表。
 

@@ -7,13 +7,17 @@ const ROOT = path.resolve(__dirname, '..');
 const OUT = path.join(ROOT, 'verification/mutants');
 const VER = path.join(ROOT, 'verification');
 const manifest = JSON.parse(fs.readFileSync(path.join(OUT, 'manifest.json'), 'utf8'));
+const sanitize = s => String(s)
+  .replace(/[A-Za-z]:[\\/][^\s"'()]*delivery-18729/g, '<delivery-root>')
+  .replace(/\/c\/[^\s"'()]*delivery-18729/g, '<delivery-root>')
+  .replace(/[A-Za-z]:[\\/][^\s"'()]*[\\/]WorkBuddy[\\/][^\s"'()]*/g, '<local-path>');
 let caught = 0;
 const summary = [];
 for (const m of manifest) {
   const entry = path.join(OUT, m.entry);
   const r = spawnSync(process.execPath, [path.join(ROOT, 'verifier/verify.js'), entry], { encoding: 'utf8' });
-  const text = '$ node verifier/verify.js ' + path.relative(ROOT, entry).replace(/\\/g, '/') + '\n' +
-    (r.stdout || '') + (r.stderr || '') + 'exit code: ' + r.status + '\n';
+  const text = sanitize('$ node verifier/verify.js ' + path.relative(ROOT, entry).replace(/\\/g, '/') + '\n' +
+    (r.stdout || '') + (r.stderr || '') + 'exit code: ' + r.status + '\n');
   fs.writeFileSync(path.join(VER, 'mutation-' + m.id + '.log'), text);
   const lines = (r.stdout || '').split(/\r?\n/);
   const result = lines.find(l => l.startsWith('RESULT ')) || 'RESULT ERROR';

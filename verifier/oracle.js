@@ -59,38 +59,36 @@ function makeOracle(seed) {
     if (at >= Date.parse(slot.startsAt)) throw err('SLOT_PAST');
     if (!Number.isFinite(at)) throw err('BAD_AT');
 
-    let q = gw.slotQuery({ storeId, slotId, at });
+    const q0 = gw.slotQuery({ storeId, slotId, at });
+    gw.passLock({ passId, customerId, expectedVersion: pass.version, at });
+    pass.remainingUses -= 1; pass.frozenUses += 1; touch(pass, at);
+
+    let reserved = false;
     try {
-      gw.passLock({ passId, customerId, expectedVersion: pass.version, at });
-      pass.remainingUses -= 1; pass.frozenUses += 1; touch(pass, at);
-    } catch (e) { throw e; }
-    let reserved = false, lastCode = 'SLOT_CONFLICT';
-    for (let attempt = 0; attempt < 3; attempt++) {
-      try {
-        gw.slotReserve({ storeId, slotId, bookingId, expectedVersion: q.version, at });
-        reserved = true; break;
-      } catch (e) {
-        lastCode = e.code || 'GATEWAY_ERROR';
-        if (lastCode !== 'SLOT_CONFLICT') break;
-        if (attempt < 2) q = gw.slotQuery({ storeId, slotId, at });
+      let q = q0, lastCode = 'SLOT_CONFLICT';
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          gw.slotReserve({ storeId, slotId, bookingId, expectedVersion: q.version, at });
+          reserved = true; break;
+        } catch (e) {
+          lastCode = e.code || 'GATEWAY_ERROR';
+          if (lastCode !== 'SLOT_CONFLICT') break;
+          if (attempt < 2) q = gw.slotQuery({ storeId, slotId, at });
+        }
       }
-    }
-    if (!reserved) {
-      try { gw.passUnfreeze({ passId, bookingId, at }); } catch (_) {}
-      pass.remainingUses += 1; pass.frozenUses -= 1; touch(pass, at);
-      throw err(lastCode);
-    }
-    try {
+      if (!reserved) throw err(lastCode);
       const created = gw.bookingCreate({ bookingId, customerId, storeId, slotId, passId, at });
       const b = { bookingId, customerId, passId, storeId, slotId, state: 'CONFIRMED', createdAt: created.createdAt };
       bookings.push(b);
       try { gw.notify({ customerId, bookingId, kind: 'BOOKED', at }); } catch (_) {}
       return b;
-    } catch (e) {
-      try { gw.slotRelease({ storeId, slotId, bookingId, at }); } catch (_) {}
+    } catch (original) {
+      if (reserved) {
+        try { gw.slotRelease({ storeId, slotId, bookingId, at }); } catch (_) {}
+      }
       try { gw.passUnfreeze({ passId, bookingId, at }); } catch (_) {}
       pass.remainingUses += 1; pass.frozenUses -= 1; touch(pass, at);
-      throw e;
+      throw original;
     }
   }
 

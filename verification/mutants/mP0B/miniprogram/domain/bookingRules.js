@@ -31,10 +31,11 @@ function validateBookInput(input, store, slot, pass) {
 }
 
 function sameBookInput(a, b) {
+  // Idempotency identity is the four business fields; `at` is only used for
+  // time validation and does not distinguish two requests for the same booking.
   return a && b &&
     a.customerId === b.customerId && a.passId === b.passId &&
-    a.storeId === b.storeId && a.slotId === b.slotId &&
-    (a.at === undefined || b.at === undefined || a.at === b.at);
+    a.storeId === b.storeId && a.slotId === b.slotId;
 }
 
 module.exports = { err, isFiniteAt, passStatus, validateBookInput, sameBookInput };

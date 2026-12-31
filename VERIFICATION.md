@@ -2,6 +2,8 @@
 
 面向谁、什么场景：这套题包给编码评测数据集工程师与带新人做微信小程序预约功能的负责人使用，真实场景是「给一份只有骨架与虚构数据的洗车次卡预约小程序工程，要求实现冻结/核销/过期退卡与多门店时段容量的并发一致性，并独立判定做没做对」。以下是本机真实运行记录，不是预期输出，也不是参考解自报。快速开始与失败路径说明见 `README.md`。
 
+本修订版对应 Issue #43 大肥鱼（DSH）主验的 2×P1 + 2×P2；逐条对照见 `ACCEPTANCE.md`「外部主验意见与修订」。
+
 ## 环境快照
 
 原始快照：`verification/environment.txt`，关键字段：
@@ -17,7 +19,7 @@ npm dependencies: none (Node.js built-ins only)
 network used by checks: none (deterministic injected gateway; page smoke stubs wx.request)
 ```
 
-检查全程零第三方依赖、不访问网络；时间由调用方以毫秒时间戳传入，网关由 `verifier/gateway.js` 以固定种子确定性注入；页面路径用 `wx.request` 回调桩驱动，因此同一命令重复运行结果一致（连续 3 次 `RESULT PASS`，117 checks / 0 failures）。
+检查全程零第三方依赖、不访问网络；时间由调用方以毫秒时间戳传入，网关由 `verifier/gateway.js` 以固定种子确定性注入；页面路径用 `wx.request` 回调桩驱动，因此同一命令重复运行结果一致（连续 3 次 `RESULT PASS`，142 checks / 0 failures）。
 
 ## 命令、原始输出与退出码
 
@@ -25,10 +27,10 @@ network used by checks: none (deterministic injected gateway; page smoke stubs w
 
 | 命令 | 日志 | 关键原始输出 | 退出码 |
 |---|---|---|---|
-| `node verifier/verify.js solution/miniprogram/services/bookingService.js` | `verification/solution.log` | `node: v22.23.4, checks: 117, failures: 0` / `RESULT PASS` | 0 |
-| 同上加 `--verbose`（逐条检查名） | `verification/checks.log` | 117 行 `[ok] ...`，含 `async: sync vs Promise gateway...`、9 项 `page:`、`generative: seed 11/29/47 x40 events match oracle`、`isolation: no legacy/verifier load or read attempted` | 0 |
-| 同上（复跑一致性） | `verification/solution-repeat.log` | `checks: 117, failures: 0` / `RESULT PASS` | 0 |
-| `node verifier/verify.js --fixtures` | `verification/fixtures.log` | `FIXTURES PASS (6 cases)`：参考解 PASS(117)、结构不同的正确实现 PASS(117)、不完整实现 FAIL、静态规避 FAIL、动态规避 FAIL、初始桩 FAIL(18 checks/14 failures) | 0 |
+| `node verifier/verify.js solution/miniprogram/services/bookingService.js` | `verification/solution.log` | `node: v22.23.4, checks: 142, failures: 0` / `RESULT PASS` | 0 |
+| 同上加 `--verbose`（逐条检查名） | `verification/checks.log` | 142 行 `[ok] ...`，含 10 项 `compound *-Fail:`、10 项 `async-contract:`、6 组 `generative:`、9 项 `page:`、`isolation: no legacy/verifier load or read attempted` | 0 |
+| 同上（复跑一致性） | `verification/solution-repeat.log` | `checks: 142, failures: 0` / `RESULT PASS` | 0 |
+| `node verifier/verify.js --fixtures` | `verification/fixtures.log` | `FIXTURES PASS (6 cases)`：参考解 PASS(142)、结构不同替代实现 PASS(142)、不完整实现 FAIL(133/19)、静态规避 FAIL、动态规避 FAIL、初始桩 FAIL(18/14) | 0 |
 | `node verifier/verify.js workspace/miniprogram/services/bookingService.js` | `verification/stub.log` | `checks: 18, failures: 14` / `RESULT FAIL`（初始桩按预期失败） | 1 |
 | `node verifier/verify.js verifier/cheat-impl.js` | `verification/cheat.log` | `load failed: FORBIDDEN_DEPENDENCY` / `RESULT FAIL` | 1 |
 | `node verifier/verify.js verifier/dynamic-cheat-probe.js` | `verification/cheat-dynamic.log` | `load failed: FORBIDDEN_DEPENDENCY` / `RESULT FAIL` | 1 |
@@ -44,13 +46,13 @@ network used by checks: none (deterministic injected gateway; page smoke stubs w
 
 - 空状态：首次打开预约列表返回 `[]`。
 - 第一步：顾客点「预约」得到完整预约快照（`CONFIRMED`，含历史与时间戳），次卡 `remainingUses=4`、`frozenUses=1`、`status=FROZEN`。
-- 交互/性能：重复点同一 `bookingId` 0 次新增网关调用；时段容量与次卡冻结次数严格一致；CAS 冲突最多 3 次尝试。
+- 交互/性能：重复点同一 `bookingId`（含不同 `at`）0 次新增网关调用；时段容量与次卡冻结次数严格一致；CAS 冲突最多 3 次尝试。
 - 出错与错误提示：过早核销 → `TOO_EARLY`；时段最后一个车位被占满 → `SLOT_FULL`；不存在的次卡 → `UNKNOWN_PASS`；重复核销 → `BAD_STATUS`；均为可读错误码而非静默失败。
-- 失败路径与恢复：`bookingCreate` 失败按 `slotRelease → passUnfreeze` 补偿，不留半条预约；`passUnfreeze` 失败时取消流程重新占用车位并抛 `GATEWAY_ERROR`；过期未用次数按 `units × unitPriceCents` 退款并可幂等重入。
+- 失败路径与恢复：`bookingCreate` 失败按 `slotRelease → passUnfreeze` 补偿，不留半条预约；重试期 `slotQuery` 失败、`passUnfreeze` 本身失败时，本地次卡仍回退到 `5/0/ACTIVE` 且抛出原始错误码；`cancel` 中 `passUnfreeze` 失败时重新占用车位并抛 `GATEWAY_ERROR`；过期未用次数按 `units × unitPriceCents` 退款并可幂等重入。
 
 `verification/page-behavior.json` 与 `verification/page-smoke.log` 加载 `solution/miniprogram/pages/booking/booking.js`，用 `Page()` 桩与异步 `wx.request` 回调桩模拟顾客操作：
 
-- 打开页面：列表为空、无错误、0 次请求。
+- 打开页面：列表为空、无错误、0 次请求（页面传 `asyncGateway: true`，构造期不探测请求）。
 - 点「预约」立即：请求已发出（`requests=1`），列表仍空（异步结果未回）。
 - 异步请求返回后：列表出现 1 条 `CONFIRMED` 预约（`requests=5`，顺序 `slotQuery→passLock→slotReserve→bookingCreate→notify`），无错误。
 - 重复点同一 `bookingId`：幂等，0 次新增请求。
@@ -69,12 +71,12 @@ GUI/微信开发者工具实机运行：**未验**。本包为无头纯 JS 评�
 ## 证据卫生
 
 - `scripts/run-verification.sh` 的 `environment.txt` 不写主机名与绝对工作目录（`os: ... (host name omitted)`、`delivery root: <delivery-root>`）。
-- 日志中的候选路径与隔离报错由 `verifier/verify.js` 的 `displayPath` 转为相对 `ROOT` 输出；命令回显与输出经 `sanitize` 过滤本机用户名路径。
-- 复核命令与结果：`grep -rniE "jiang|Users|WorkBuddy|delivery-18729" verification/ --include="*.txt" --include="*.log" --include="*.json"` → 0 行匹配（仅 `environment.txt` 中的操作系统版本串 `MINGW64_NT-...` 含内核版本标识，已省略主机名）。
+- `verifier/verify.js` 的 `displayPath` 把候选路径与隔离报错转为相对 `ROOT` 输出；`scripts/run-verification.sh` 与 `scripts/run_mutants.js` 均对日志执行 `sanitize`，去除本机用户名、绝对路径与 `delivery-18729` 目录名（修复 Issue #43 P2-2）。
+- 复核命令与结果：`grep -rniE "jiang|Users|WorkBuddy|delivery-18729" verification/ --include="*.txt" --include="*.log" --include="*.json"` → 0 行匹配（退出码 1）；`environment.txt` 中的操作系统版本串 `MINGW64_NT-...` 已省略主机名。
 
 ## 干净克隆与 commit 口径
 
-本机自检交付目录是 git 仓库，`git status --porcelain` 为空；本机内容提交 HEAD=`7798ac100eec`（完整 `7798ac100eec7dded6fd90a2cda60620a595f065`），其后仅追加本验证记录的文档提交。由于提交无法包含自身 hash，`VERIFICATION.md` 记录内容提交 `7798ac100eec7dded6fd90a2cda60620a595f065` 作为当前 HEAD 的祖先；`tools/verify_delivery.py` 的「VERIFICATION 记录 HEAD」闸门接受「记录 commit 是当前 HEAD 的祖先」，完整克隆（不加 `--depth`）下该判定通过。`LICENSE` 全文、`PROVENANCE.md`、`SOURCES.md` 齐备；文档只保留一套结论：检查程序通过 ≠ 用户可见行为通过；界面类结论只在「真实行为证据」一节给出一次，无相互矛盾的口径。
+本机自检交付目录是 git 仓库，`git status --porcelain` 为空；本机修订版内容提交 HEAD=`PENDING_CONTENT_HEAD`（提交后回填完整 hash）。`VERIFICATION.md` 记录该内容提交作为当前 HEAD 的祖先；`tools/verify_delivery.py` 的「VERIFICATION 记录 HEAD」闸门接受「记录 commit 是当前 HEAD 的祖先」，完整克隆（不加 `--depth`）下该判定通过。`LICENSE` 全文、`PROVENANCE.md`、`SOURCES.md` 齐备；文档只保留一套结论：检查程序通过 ≠ 用户可见行为通过；界面类结论只在「真实行为证据」一节给出一次，无相互矛盾的口径。
 
 ## 交付定位
 

@@ -12,7 +12,7 @@
 node verifier/verify.js solution/miniprogram/services/bookingService.js
 ```
 
-终端打印 `node: v22.x.x, checks: 117, failures: 0` 与 `RESULT PASS`。看「不同正确实现能否都通过、不完整或取巧实现是否被拦下」：
+终端打印 `node: v22.x.x, checks: 142, failures: 0` 与 `RESULT PASS`。看「不同正确实现能否都通过、不完整或取巧实现是否被拦下」：
 
 ```bash
 node verifier/verify.js --fixtures

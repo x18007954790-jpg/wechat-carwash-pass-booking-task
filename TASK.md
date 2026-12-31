@@ -30,7 +30,8 @@
 
 **网关两种形态（都必须支持）**：
 - **同步网关**：方法同步返回 `{ ok: true, ... }` 或同步抛出带 `code` 的错误；`book/redeem/cancel/expireRefund` 同步返回快照或同步抛出 `code` 错误。
-- **Promise 网关**：同一组方法返回 Promise（真实 `wx.request` 的形状）；上述四个方法返回 Promise，resolve 为同样的快照、reject 为同样的 `code` 错误。`getBooking/listBookings/getPass/exportState/trace` 在两种形态下都是同步返回。
+- **Promise 网关**：同一组方法返回 Promise（真实 `wx.request` 的形状）；上述四个方法**无论走成功、幂等早返还是前置校验失败，都必须返回 Promise**，resolve 为同样的快照、reject 为同样的 `code` 错误（调用方可以无条件 `.then/.catch`，不得出现同步抛错或返回普通对象）。`getBooking/listBookings/getPass/exportState/trace` 在两种形态下都是同步返回。
+- 可选参数 `asyncGateway: true` 可显式声明 Promise 网关（页面用它避免构造期探测请求）；不传时候选须自行判定网关形态，判定过程不得改变网关 trace 或触发业务请求。
 
 网关方法清单与参数：
 `slotQuery({storeId, slotId, at})` → `{ok:true, capacity, reserved, version, startsAt}`；
@@ -42,11 +43,12 @@
 
 ## 业务规则
 
-1. **预约前置校验优先级**（任一失败不得调用网关）：同 `bookingId` 且入参一致 → 幂等返回既有预约快照，0 次网关调用；同 `bookingId` 但入参不一致 → `DUPLICATE_ID`；随后依次 `UNKNOWN_STORE`、`UNKNOWN_SLOT`、`SLOT_STORE_MISMATCH`、`UNKNOWN_PASS`、`PASS_NOT_OWNER`、`PASS_EXPIRED`（`at >= Date.parse(expiresAt)`）、`NO_USES`（`remainingUses <= 0`）、`SLOT_PAST`（`at >= Date.parse(startsAt)`）、`BAD_AT`（`at` 非有限正数）。
+1. **预约前置校验优先级**（任一失败不得调用网关）：同 `bookingId` 且业务字段（`customerId` / `passId` / `storeId` / `slotId`）一致 → 幂等返回既有预约快照，0 次网关调用；业务字段任一不同 → `DUPLICATE_ID`。`at` 仅用于时间校验，**不参与幂等身份**：同 `bookingId`、同四业务字段但 `at` 不同的重复请求仍视为幂等早返。随后依次 `UNKNOWN_STORE`、`UNKNOWN_SLOT`、`SLOT_STORE_MISMATCH`、`UNKNOWN_PASS`、`PASS_NOT_OWNER`、`PASS_EXPIRED`（`at >= Date.parse(expiresAt)`）、`NO_USES`（`remainingUses <= 0`）、`SLOT_PAST`（`at >= Date.parse(startsAt)`）、`BAD_AT`（`at` 非有限正数）。
 2. **预约网关顺序与并发**：`slotQuery` → `passLock(expectedVersion=pass.version)` → `slotReserve(expectedVersion=slotQuery.version)` → `bookingCreate` → `notify`。
    - 若 `slotReserve` 抛 `SLOT_CONFLICT`，重新 `slotQuery` 并重试 `slotReserve`，最多总计 3 次尝试；3 次仍冲突则抛 `SLOT_CONFLICT`。
    - 若 `slotReserve` 抛 `SLOT_FULL` 或 3 次 `SLOT_CONFLICT` 耗尽，必须补偿 `passUnfreeze` 释放冻结次数，且不得留下预约。
    - 若 `bookingCreate` 失败，必须按 `slotRelease` → `passUnfreeze` 顺序补偿，再抛出原错误码，且不得留下半条预约。
+   - **统一补偿不变量**：`passLock` 成功之后直到 `bookingCreate` 成功之前的任何失败（含 CAS 重试期间重新 `slotQuery` 失败、补偿调用本身失败），都必须尝试相应网关补偿并**无条件回退本地次卡的 `frozenUses`/`remainingUses`/`status`**，且抛出**原始错误码**（不得被补偿错误覆盖），不得留下「无预约但次卡仍冻结」的半成品。
    - `notify` 失败不影响预约成功（仅记录到 trace）。
 3. **预约结果**：成功时新建预约状态 `CONFIRMED`，`pass.remainingUses -= 1`、`pass.frozenUses += 1`、`pass.version += 1`；`pass.status` 由规则推导（`frozenUses > 0` → `FROZEN`；`remainingUses === 0 && frozenUses === 0` → `EXHAUSTED`；`at >= expiresAt` → `EXPIRED`；否则 `ACTIVE`）。
 4. **到店核销** `redeem({bookingId, at})`：预约必须存在且为 `CONFIRMED`（否则 `BAD_STATUS`）；`at < Date.parse(startsAt) - 900000` → `TOO_EARLY`；调用 `passRedeem` 后预约转 `REDEEMED`，`pass.frozenUses -= 1`，`pass.version += 1`，重新推导状态；重复核销抛 `BAD_STATUS`；网关失败状态不变并抛 `GATEWAY_ERROR`。

@@ -207,6 +207,10 @@ function runSuite(mod, entryAbs) {
     const again = safeBook(sys);
     check('book: idempotent snapshot', again.bookingId === b.bookingId && again.state === 'CONFIRMED');
     check('book: idempotent zero gateway calls', gw.trace.length === before);
+    const atVaried = safeBookOk(sys, { at: T0 + 1000 });
+    check('book: same business fields with different at -> idempotent',
+      atVaried.bookingId === b.bookingId && !atVaried.__error);
+    check('book: different at zero gateway calls', gw.trace.length === before);
     check('book: conflicting DUPLICATE_ID', codeOf(() => safeBook(sys, { customerId: 'C-02' })) === 'DUPLICATE_ID');
     const snap = sys.getBooking('BK-T1');
     snap.state = 'TAMPERED';
@@ -270,6 +274,44 @@ function runSuite(mod, entryAbs) {
     const b = safeBookOk(sys);
     check('notifyFail: booking still CONFIRMED', b.state === 'CONFIRMED' && sys.listBookings().length === 1);
     check('notifyFail: notify error recorded in trace', sys.trace().some(t => t.op === 'book' && t.step === 'notify' && t.result === 'GATEWAY_ERROR'));
+  }
+
+  // ---- 4b. Unified compensation on compound gateway failures ----
+  {
+    let bumps = 0;
+    const gw0 = makeGateway(SEED, {
+      hooks: { beforeSlotReserve: () => { if (bumps++ === 0) gw0.bumpSlot('ST-EAST', 'SL-E1'); } }
+    });
+    const origQuery = gw0.slotQuery;
+    gw0.slotQuery = args => {
+      if (bumps === 1 && (args.storeId === 'ST-EAST' || args.slotId === 'SL-E1')) {
+        const e = new Error('GATEWAY_ERROR'); e.code = 'GATEWAY_ERROR'; throw e;
+      }
+      return origQuery(args);
+    };
+    const sys = mod.createBookingSystem({ gateway: gw0, seed: SEED });
+    const code = codeOf(() => safeBook(sys));
+    check('compound requeryFail: error GATEWAY_ERROR', code === 'GATEWAY_ERROR');
+    check('compound requeryFail: passUnfreeze attempted', traceNames(sys.trace(), 'book').includes('passUnfreeze'));
+    const p = sys.getPass('P-1001');
+    check('compound requeryFail: local pass restored', p.remainingUses === 5 && p.frozenUses === 0 && p.status === 'ACTIVE');
+    check('compound requeryFail: no booking left', sys.listBookings().length === 0);
+  }
+  {
+    const { sys } = fresh({ failures: { slotReserve: 'SLOT_FULL', passUnfreeze: 'GATEWAY_ERROR' } });
+    const code = codeOf(() => safeBook(sys));
+    const p = sys.getPass('P-1001');
+    check('compound full+unfreezeFail: original SLOT_FULL', code === 'SLOT_FULL');
+    check('compound full+unfreezeFail: local pass restored', p.remainingUses === 5 && p.frozenUses === 0 && p.status === 'ACTIVE');
+    check('compound full+unfreezeFail: no booking left', sys.listBookings().length === 0);
+  }
+  {
+    const { sys } = fresh({ failures: { bookingCreate: 'GATEWAY_ERROR', passUnfreeze: 'GATEWAY_ERROR' } });
+    const code = codeOf(() => safeBook(sys));
+    const p = sys.getPass('P-1001');
+    check('compound create+unfreezeFail: original GATEWAY_ERROR', code === 'GATEWAY_ERROR');
+    check('compound create+unfreezeFail: local pass restored', p.remainingUses === 5 && p.frozenUses === 0 && p.status === 'ACTIVE');
+    check('compound create+unfreezeFail: no booking left', sys.listBookings().length === 0);
   }
 
   // ---- 5. Redeem / cancel / expireRefund ----
@@ -374,8 +416,36 @@ function runSuite(mod, entryAbs) {
   // from a dedicated async main() instead of blocking here.
   runSuite._asyncScenario = asyncScenario;
 
+  // Promise gateway: all four write methods must ALWAYS return a Promise,
+  // including idempotent early returns and pre-validation / unknown-ID errors.
+  const asyncContract = async () => {
+    const gw = makeAsyncGateway(makeGateway(SEED));
+    const sys = mod.createBookingSystem({ gateway: gw, seed: SEED });
+    const results = {};
+    const probe = async (name, fn) => {
+      let out;
+      try { out = fn(); }
+      catch (e) { results[name] = { thenable: false, code: (e && e.code) || 'SYNC_THROW' }; return; }
+      const thenable = !!(out && typeof out.then === 'function');
+      try { const v = await out; results[name] = { thenable, code: 'OK', state: v && v.state }; }
+      catch (e) { results[name] = { thenable, code: (e && e.code) || 'NO_CODE' }; }
+    };
+    await probe('bookFirst', () => safeBook(sys, { bookingId: 'BK-AC1' }));
+    await probe('bookIdempotent', () => safeBook(sys, { bookingId: 'BK-AC1' }));
+    await probe('bookBadStore', () => safeBook(sys, { bookingId: 'BK-AC2', storeId: 'ST-NOPE' }));
+    await probe('redeemUnknown', () => sys.redeem({ bookingId: 'BK-NOPE', at: T_REDEEM }));
+    await probe('cancelUnknown', () => sys.cancel({ bookingId: 'BK-NOPE', at: T0 }));
+    await probe('refundUnknown', () => sys.expireRefund({ passId: 'P-NOPE', at: T_EXPIRE }));
+    await probe('bookSecond', () => safeBook(sys, { bookingId: 'BK-AC3', slotId: 'SL-E2' }));
+    await probe('cancelOk', () => sys.cancel({ bookingId: 'BK-AC3', at: T0 + 1000 }));
+    await probe('redeemOk', () => sys.redeem({ bookingId: 'BK-AC1', at: T_REDEEM }));
+    await probe('refundOk', () => sys.expireRefund({ passId: 'P-1003', at: T_EXPIRE }));
+    return results;
+  };
+  runSuite._asyncContract = asyncContract;
+
   // ---- 8. Generative regression against independent oracle ----
-  for (const seedNum of [11, 29, 47]) {
+  for (const seedNum of [0, 11, 29, 47, 101, 257]) {
     const events = makeEvents(seedNum, 40, SEED);
     const gw = makeGateway(SEED);
     const sys = mod.createBookingSystem({ gateway: gw, seed: SEED });
@@ -474,6 +544,28 @@ async function runPageChecks() {
   delete global.Page;
 }
 
+async function runAsyncChecks() {
+  if (runSuite._asyncScenario && checks.filter(c => c.ok).length > 20) {
+    const a = await runSuite._asyncScenario(true);
+    const s = await runSuite._asyncScenario(false);
+    check('async: sync vs Promise gateway snapshots/errors/trace equal', JSON.stringify(a) === JSON.stringify(s));
+  }
+  if (runSuite._asyncContract && checks.filter(c => c.ok).length > 20) {
+    const r = await runSuite._asyncContract();
+    const want = {
+      bookFirst: 'OK', bookIdempotent: 'OK', bookBadStore: 'UNKNOWN_STORE',
+      redeemUnknown: 'UNKNOWN_BOOKING', cancelUnknown: 'UNKNOWN_BOOKING',
+      refundUnknown: 'UNKNOWN_PASS', bookSecond: 'OK', cancelOk: 'OK',
+      redeemOk: 'OK', refundOk: 'OK'
+    };
+    for (const [name, code] of Object.entries(want)) {
+      check('async-contract: ' + name + ' returns Promise (' + code + ')',
+        !!(r[name] && r[name].thenable === true && r[name].code === code),
+        r[name] ? ('thenable=' + r[name].thenable + ', code=' + r[name].code) : 'missing');
+    }
+  }
+}
+
 async function main() {
   const args = process.argv.slice(2);
   if (args[0] === '--fixtures') return fixtures();
@@ -495,11 +587,7 @@ async function main() {
     return;
   }
   runSuite(mod, entryAbs);
-  if (runSuite._asyncScenario && checks.filter(c => c.ok).length > 20) {
-    const a = await runSuite._asyncScenario(true);
-    const s = await runSuite._asyncScenario(false);
-    check('async: sync vs Promise gateway snapshots/errors/trace equal', JSON.stringify(a) === JSON.stringify(s));
-  }
+  await runAsyncChecks();
   if (entryAbs.startsWith(SOLUTION_DIR + path.sep) || /[\\/]alternative-impl\.js$/.test(entryAbs)) {
     await runPageChecks();
   }
@@ -537,11 +625,7 @@ async function fixtures() {
     try {
       const mod = require(entryAbs);
       runSuite(mod, entryAbs);
-      if (runSuite._asyncScenario && checks.filter(c => c.ok).length > 20) {
-        const a = await runSuite._asyncScenario(true);
-        const s = await runSuite._asyncScenario(false);
-        check('async: sync vs Promise gateway snapshots/errors/trace equal', JSON.stringify(a) === JSON.stringify(s));
-      }
+      await runAsyncChecks();
       if (label === 'reference solution' || label === 'alternative implementation') await runPageChecks();
       check('isolation: no legacy/verifier load or read attempted', guard.hits.length === 0);
       gotPass = checks.filter(c => !c.ok).length === 0;

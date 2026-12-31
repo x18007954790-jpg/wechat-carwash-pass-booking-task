@@ -3,20 +3,6 @@ const { err, passStatus, validateBookInput, sameBookInput } = require('../domain
 const { STATES, PASS_STATES, TRANSITIONS, transition } = require('../domain/bookingStateMachine');
 const { createRepository, clone } = require('../repositories/bookingRepository');
 
-function invoke(trace, op, step, fn) {
-  trace.push({ op, step, result: 'pending' });
-  const entry = trace[trace.length - 1];
-  const settle = (ok, code) => { entry.result = ok ? 'OK' : (code || 'GATEWAY_ERROR'); };
-  let out;
-  try { out = fn(); }
-  catch (e) { settle(false, e && e.code); throw e; }
-  if (out && typeof out.then === 'function') {
-    return out.then(v => { settle(true); return v; }, e => { settle(false, e && e.code); throw e; });
-  }
-  settle(true);
-  return out;
-}
-
 /** Drive a generator of {step, call} commands in either sync or Promise mode. */
 function drive(gen) {
   function advance(res) {
@@ -33,14 +19,54 @@ function drive(gen) {
   return advance(gen.next());
 }
 
-function createBookingSystem({ gateway, seed, state }) {
+/**
+ * Detect a Promise gateway without side effects on trace or wx.request:
+ * for scripted gateways (which expose a trace array), one read-only probe to
+ * an unknown slot determines the shape and the probe trace entry is removed;
+ * the page passes the explicit asyncGateway hint to avoid any probe request.
+ */
+function detectAsyncGateway(gateway, opts) {
+  const o = opts || {};
+  if (typeof o.asyncGateway === 'boolean') return o.asyncGateway;
+  if (!gateway || typeof gateway.slotQuery !== 'function') return false;
+  if (Array.isArray(gateway.trace)) {
+    const before = gateway.trace.length;
+    try {
+      const out = gateway.slotQuery({ storeId: '__probe__', slotId: '__probe__', at: 1 });
+      gateway.trace.length = before;
+      if (out && typeof out.then === 'function') {
+        out.catch(() => {});
+        return true;
+      }
+      return false;
+    } catch (_) {
+      gateway.trace.length = before;
+      return false;
+    }
+  }
+  return /Promise/.test(String(gateway.slotQuery));
+}
+
+function createBookingSystem({ gateway, seed, state, asyncGateway }) {
   const repo = createRepository(seed || require('../data/seed-v1.json'), state);
   const trace = [];
-  const step = (op, name, fn) => ({ step: name, call: () => invoke(trace, op, name, fn) });
-
-  function restorePass(pass, at, bookingId) {
-    return step('book', 'passUnfreeze', () => gateway.passUnfreeze({ passId: pass.passId, bookingId, at }));
-  }
+  const asyncMode = detectAsyncGateway(gateway, { asyncGateway });
+  const step = (op, name, fn) => ({
+    step: name,
+    call: () => {
+      trace.push({ op, step: name, result: 'pending' });
+      const entry = trace[trace.length - 1];
+      const settle = (ok, code) => { entry.result = ok ? 'OK' : (code || 'GATEWAY_ERROR'); };
+      let out;
+      try { out = fn(); }
+      catch (e) { settle(false, e && e.code); throw e; }
+      if (out && typeof out.then === 'function') {
+        return out.then(v => { settle(true); return v; }, e => { settle(false, e && e.code); throw e; });
+      }
+      settle(true);
+      return out;
+    }
+  });
 
   function* bookFlow(input) {
     const { bookingId, customerId, passId, storeId, slotId, at } = input;
@@ -57,34 +83,30 @@ function createBookingSystem({ gateway, seed, state }) {
 
     let q = yield step('book', 'slotQuery', () => gateway.slotQuery({ storeId, slotId, at }));
     yield step('book', 'passLock', () => gateway.passLock({ passId, customerId, expectedVersion: pass.version, at }));
+    // Entitlement is now frozen: every failure until bookingCreate succeeds
+    // must restore both local pass state and (best-effort) gateway state,
+    // and must rethrow the ORIGINAL error code.
     pass.remainingUses -= 1;
     pass.frozenUses += 1;
-    const passSnap = repo.putPass(pass, at);
+    repo.putPass(pass, at);
 
     let reserved = false;
-    let lastCode = 'SLOT_CONFLICT';
-    for (let attempt = 0; attempt < 1; attempt++) {
-      try {
-        yield step('book', 'slotReserve', () => gateway.slotReserve({
-          storeId, slotId, bookingId, expectedVersion: q.version, at
-        }));
-        reserved = true;
-        break;
-      } catch (e) {
-        lastCode = (e && e.code) || 'GATEWAY_ERROR';
-        if (lastCode !== 'SLOT_CONFLICT') break;
-        if (attempt < 2) q = yield step('book', 'slotQuery', () => gateway.slotQuery({ storeId, slotId, at }));
-      }
-    }
-    if (!reserved) {
-      yield restorePass(pass, at, bookingId);
-      pass.remainingUses += 1;
-      pass.frozenUses -= 1;
-      repo.putPass(pass, at);
-      throw err(lastCode);
-    }
-
     try {
+      let lastCode = 'SLOT_CONFLICT';
+      for (let attempt = 0; attempt < 1; attempt++) {
+        try {
+          yield step('book', 'slotReserve', () => gateway.slotReserve({
+            storeId, slotId, bookingId, expectedVersion: q.version, at
+          }));
+          reserved = true;
+          break;
+        } catch (e) {
+          lastCode = (e && e.code) || 'GATEWAY_ERROR';
+          if (lastCode !== 'SLOT_CONFLICT') break;
+          if (attempt < 2) q = yield step('book', 'slotQuery', () => gateway.slotQuery({ storeId, slotId, at }));
+        }
+      }
+      if (!reserved) throw err(lastCode);
       const created = yield step('book', 'bookingCreate', () => gateway.bookingCreate({
         bookingId, customerId, storeId, slotId, passId, at
       }));
@@ -97,14 +119,17 @@ function createBookingSystem({ gateway, seed, state }) {
       try { yield step('book', 'notify', () => gateway.notify({ customerId, bookingId, kind: 'BOOKED', at })); }
       catch (_) { /* notification failure does not invalidate a confirmed booking */ }
       return clone(booking);
-    } catch (e) {
-      try { yield step('book', 'slotRelease', () => gateway.slotRelease({ storeId, slotId, bookingId, at })); }
-      catch (_) { /* best-effort compensation */ }
-      yield restorePass(pass, at, bookingId);
+    } catch (original) {
+      if (reserved) {
+        try { yield step('book', 'slotRelease', () => gateway.slotRelease({ storeId, slotId, bookingId, at })); }
+        catch (_) { /* best-effort compensation; local state still rolls back */ }
+      }
+      try { yield step('book', 'passUnfreeze', () => gateway.passUnfreeze({ passId, bookingId, at })); }
+      catch (_) { /* best-effort compensation; local state still rolls back */ }
       pass.remainingUses += 1;
       pass.frozenUses -= 1;
       repo.putPass(pass, at);
-      throw e;
+      throw original;
     }
   }
 
@@ -170,11 +195,21 @@ function createBookingSystem({ gateway, seed, state }) {
     return clone(pass);
   }
 
+  const wrapWrite = fn => (...args) => {
+    let out;
+    try { out = fn(...args); }
+    catch (e) {
+      if (asyncMode) return Promise.reject(e);
+      throw e;
+    }
+    return asyncMode ? Promise.resolve(out) : out;
+  };
+
   return {
-    book: input => drive(bookFlow(input || {})),
-    redeem: input => drive(redeemFlow(input || {})),
-    cancel: input => drive(cancelFlow(input || {})),
-    expireRefund: input => drive(expireRefundFlow(input || {})),
+    book: wrapWrite(input => drive(bookFlow(input || {}))),
+    redeem: wrapWrite(input => drive(redeemFlow(input || {}))),
+    cancel: wrapWrite(input => drive(cancelFlow(input || {}))),
+    expireRefund: wrapWrite(input => drive(expireRefundFlow(input || {}))),
     getBooking: id => clone(repo.findBooking(id)),
     listBookings: () => repo.state.bookings.map(clone),
     getPass: id => clone(repo.findPass(id)),

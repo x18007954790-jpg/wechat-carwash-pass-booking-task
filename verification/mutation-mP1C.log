@@ -1,10 +1,13 @@
 $ node verifier/verify.js verification/mutants/mP1C/miniprogram/services/bookingService.js
-node: v22.23.4, checks: 108, failures: 5
+node: v22.23.4, checks: 133, failures: 8
 candidate: verification/mutants/mP1C/miniprogram/services/bookingService.js
 [FAIL] redeem: too early -> TOO_EARLY
 [FAIL] redeem: state REDEEMED
+[FAIL] generative: seed 0 x40 events match oracle -> 17 mismatches
 [FAIL] generative: seed 11 x40 events match oracle -> 7 mismatches
 [FAIL] generative: seed 29 x40 events match oracle -> 36 mismatches
 [FAIL] generative: seed 47 x40 events match oracle -> 36 mismatches
+[FAIL] generative: seed 101 x40 events match oracle -> 18 mismatches
+[FAIL] generative: seed 257 x40 events match oracle -> 35 mismatches
 RESULT FAIL
 exit code: 1

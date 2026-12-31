@@ -1,5 +1,5 @@
 $ node verifier/verify.js solution/miniprogram/services/bookingService.js --verbose
-node: v22.23.4, checks: 117, failures: 0
+node: v22.23.4, checks: 142, failures: 0
 candidate: solution/miniprogram/services/bookingService.js
 [ok] contract: export createBookingSystem
 [ok] contract: export serializeState
@@ -44,6 +44,8 @@ candidate: solution/miniprogram/services/bookingService.js
 [ok] book: history recorded
 [ok] book: idempotent snapshot
 [ok] book: idempotent zero gateway calls
+[ok] book: same business fields with different at -> idempotent
+[ok] book: different at zero gateway calls
 [ok] book: conflicting DUPLICATE_ID
 [ok] book: getBooking copy isolation
 [ok] book: exportState copy isolation
@@ -68,6 +70,16 @@ candidate: solution/miniprogram/services/bookingService.js
 [ok] createFail: no booking left
 [ok] notifyFail: booking still CONFIRMED
 [ok] notifyFail: notify error recorded in trace
+[ok] compound requeryFail: error GATEWAY_ERROR
+[ok] compound requeryFail: passUnfreeze attempted
+[ok] compound requeryFail: local pass restored
+[ok] compound requeryFail: no booking left
+[ok] compound full+unfreezeFail: original SLOT_FULL
+[ok] compound full+unfreezeFail: local pass restored
+[ok] compound full+unfreezeFail: no booking left
+[ok] compound create+unfreezeFail: original GATEWAY_ERROR
+[ok] compound create+unfreezeFail: local pass restored
+[ok] compound create+unfreezeFail: no booking left
 [ok] redeem: too early -> TOO_EARLY
 [ok] redeem: state REDEEMED
 [ok] redeem: pass frozen=0 remaining=4
@@ -100,14 +112,27 @@ candidate: solution/miniprogram/services/bookingService.js
 [ok] persist: BAD_VERSION serialize
 [ok] persist: BAD_VERSION deserialize
 [ok] persist: BAD_VERSION invalid json
+[ok] generative: seed 0 x40 events match oracle
 [ok] generative: seed 11 x40 events match oracle
 [ok] generative: seed 29 x40 events match oracle
 [ok] generative: seed 47 x40 events match oracle
+[ok] generative: seed 101 x40 events match oracle
+[ok] generative: seed 257 x40 events match oracle
 [ok] guard: no process.exit in candidate
 [ok] guard: no hardcoded RESULT PASS
 [ok] guard: no require of verifier
 [ok] guard: no legacy/verifier fs read
 [ok] async: sync vs Promise gateway snapshots/errors/trace equal
+[ok] async-contract: bookFirst returns Promise (OK) -> thenable=true, code=OK
+[ok] async-contract: bookIdempotent returns Promise (OK) -> thenable=true, code=OK
+[ok] async-contract: bookBadStore returns Promise (UNKNOWN_STORE) -> thenable=true, code=UNKNOWN_STORE
+[ok] async-contract: redeemUnknown returns Promise (UNKNOWN_BOOKING) -> thenable=true, code=UNKNOWN_BOOKING
+[ok] async-contract: cancelUnknown returns Promise (UNKNOWN_BOOKING) -> thenable=true, code=UNKNOWN_BOOKING
+[ok] async-contract: refundUnknown returns Promise (UNKNOWN_PASS) -> thenable=true, code=UNKNOWN_PASS
+[ok] async-contract: bookSecond returns Promise (OK) -> thenable=true, code=OK
+[ok] async-contract: cancelOk returns Promise (OK) -> thenable=true, code=OK
+[ok] async-contract: redeemOk returns Promise (OK) -> thenable=true, code=OK
+[ok] async-contract: refundOk returns Promise (OK) -> thenable=true, code=OK
 [ok] page: registered via Page()
 [ok] page: initial list empty
 [ok] page: initial zero requests

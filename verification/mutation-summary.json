@@ -7,7 +7,7 @@
       "severity": "P0",
       "desc": "remove CAS retry on SLOT_CONFLICT",
       "result": "RESULT FAIL",
-      "summary": "node: v22.23.4, checks: 108, failures: 5",
+      "summary": "node: v22.23.4, checks: 133, failures: 5",
       "intercepted": true
     },
     {
@@ -15,7 +15,7 @@
       "severity": "P0",
       "desc": "remove passUnfreeze compensation on slot contention/SLOT_FULL",
       "result": "RESULT FAIL",
-      "summary": "node: v22.23.4, checks: 108, failures: 5",
+      "summary": "node: v22.23.4, checks: 133, failures: 10",
       "intercepted": true
     },
     {
@@ -23,7 +23,7 @@
       "severity": "P1",
       "desc": "remove slotRelease compensation on bookingCreate failure",
       "result": "RESULT FAIL",
-      "summary": "node: v22.23.4, checks: 108, failures: 2",
+      "summary": "node: v22.23.4, checks: 133, failures: 2",
       "intercepted": true
     },
     {
@@ -31,7 +31,7 @@
       "severity": "P1",
       "desc": "disable Promise gateway driver branch",
       "result": "RESULT FAIL",
-      "summary": "node: v22.23.4, checks: 108, failures: 1",
+      "summary": "node: v22.23.4, checks: 133, failures: 1",
       "intercepted": true
     },
     {
@@ -39,7 +39,7 @@
       "severity": "P1",
       "desc": "remove TOO_EARLY redeem window check",
       "result": "RESULT FAIL",
-      "summary": "node: v22.23.4, checks: 108, failures: 5",
+      "summary": "node: v22.23.4, checks: 133, failures: 8",
       "intercepted": true
     },
     {
@@ -47,7 +47,7 @@
       "severity": "P1",
       "desc": "remove PASS_HAS_ACTIVE_HOLDS refund guard",
       "result": "RESULT FAIL",
-      "summary": "node: v22.23.4, checks: 108, failures: 6",
+      "summary": "node: v22.23.4, checks: 133, failures: 7",
       "intercepted": true
     }
   ]
