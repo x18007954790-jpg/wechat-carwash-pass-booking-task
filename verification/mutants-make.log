@@ -1,0 +1,3 @@
+$ node scripts/make_mutants.js
+MUTANTS MADE count=6
+exit code: 0

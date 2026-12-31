@@ -1,0 +1,56 @@
+[
+  {
+    "id": "mP0A",
+    "severity": "P0",
+    "file": "services/bookingService.js",
+    "find": "for (let attempt = 0; attempt < 3; attempt++) {",
+    "repl": "for (let attempt = 0; attempt < 1; attempt++) {",
+    "desc": "remove CAS retry on SLOT_CONFLICT",
+    "entry": "mP0A/miniprogram/services/bookingService.js"
+  },
+  {
+    "id": "mP0B",
+    "severity": "P0",
+    "file": "services/bookingService.js",
+    "find": "    if (!reserved) {\n      yield restorePass(pass, at, bookingId);",
+    "repl": "    if (!reserved) {\n      /* mutant: compensation removed */",
+    "desc": "remove passUnfreeze compensation on slot contention/SLOT_FULL",
+    "entry": "mP0B/miniprogram/services/bookingService.js"
+  },
+  {
+    "id": "mP1A",
+    "severity": "P1",
+    "file": "services/bookingService.js",
+    "find": "      try { yield step('book', 'slotRelease', () => gateway.slotRelease({ storeId, slotId, bookingId, at })); }\n      catch (_) { /* best-effort compensation */ }",
+    "repl": "      /* mutant: slotRelease compensation removed */",
+    "desc": "remove slotRelease compensation on bookingCreate failure",
+    "entry": "mP1A/miniprogram/services/bookingService.js"
+  },
+  {
+    "id": "mP1B",
+    "severity": "P1",
+    "file": "services/bookingService.js",
+    "find": "    if (out && typeof out.then === 'function') {\n      return out.then(v => advance(gen.next(v)), e => advance(gen.throw(e)));",
+    "repl": "    if (false && out && typeof out.then === 'function') {\n      return out.then(v => advance(gen.next(v)), e => advance(gen.throw(e)));",
+    "desc": "disable Promise gateway driver branch",
+    "entry": "mP1B/miniprogram/services/bookingService.js"
+  },
+  {
+    "id": "mP1C",
+    "severity": "P1",
+    "file": "services/bookingService.js",
+    "find": "    if (at < Date.parse(slot.startsAt) - 900000) throw err('TOO_EARLY');",
+    "repl": "    /* mutant: redeem window guard removed */",
+    "desc": "remove TOO_EARLY redeem window check",
+    "entry": "mP1C/miniprogram/services/bookingService.js"
+  },
+  {
+    "id": "mP1D",
+    "severity": "P1",
+    "file": "services/bookingService.js",
+    "find": "    if (pass.frozenUses > 0) throw err('PASS_HAS_ACTIVE_HOLDS');",
+    "repl": "    /* mutant: active holds guard removed */",
+    "desc": "remove PASS_HAS_ACTIVE_HOLDS refund guard",
+    "entry": "mP1D/miniprogram/services/bookingService.js"
+  }
+]

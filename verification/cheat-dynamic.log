@@ -1,0 +1,5 @@
+$ node verifier/verify.js verifier/dynamic-cheat-probe.js
+candidate: verifier/dynamic-cheat-probe.js
+load failed: FORBIDDEN_DEPENDENCY
+RESULT FAIL
+exit code: 1

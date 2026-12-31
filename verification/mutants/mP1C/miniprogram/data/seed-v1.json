@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "stores": [
+    { "storeId": "ST-EAST", "name": "城东洗车店（虚构）" },
+    { "storeId": "ST-WEST", "name": "城西洗车店（虚构）" },
+    { "storeId": "ST-HIGH", "name": "高新洗车店（虚构）" }
+  ],
+  "slots": [
+    { "slotId": "SL-E1", "storeId": "ST-EAST", "startsAt": "2026-12-20T01:00:00Z", "capacity": 2 },
+    { "slotId": "SL-E2", "storeId": "ST-EAST", "startsAt": "2026-12-20T03:00:00Z", "capacity": 1 },
+    { "slotId": "SL-W1", "storeId": "ST-WEST", "startsAt": "2026-12-20T01:00:00Z", "capacity": 2 },
+    { "slotId": "SL-H1", "storeId": "ST-HIGH", "startsAt": "2026-12-20T05:00:00Z", "capacity": 1 }
+  ],
+  "passes": [
+    {
+      "passId": "P-1001",
+      "customerId": "C-01",
+      "totalUses": 5,
+      "remainingUses": 5,
+      "frozenUses": 0,
+      "expiresAt": "2026-12-31T16:00:00Z",
+      "unitPriceCents": 1800,
+      "version": 1
+    },
+    {
+      "passId": "P-1002",
+      "customerId": "C-02",
+      "totalUses": 3,
+      "remainingUses": 3,
+      "frozenUses": 0,
+      "expiresAt": "2026-12-25T16:00:00Z",
+      "unitPriceCents": 2000,
+      "version": 1
+    },
+    {
+      "passId": "P-1003",
+      "customerId": "C-03",
+      "totalUses": 2,
+      "remainingUses": 2,
+      "frozenUses": 0,
+      "expiresAt": "2026-12-18T16:00:00Z",
+      "unitPriceCents": 1500,
+      "version": 1
+    }
+  ]
+}

@@ -1,0 +1,122 @@
+$ node verifier/verify.js solution/miniprogram/services/bookingService.js --verbose
+node: v22.23.4, checks: 117, failures: 0
+candidate: solution/miniprogram/services/bookingService.js
+[ok] contract: export createBookingSystem
+[ok] contract: export serializeState
+[ok] contract: export deserializeState
+[ok] contract: STATES
+[ok] contract: PASS_STATES
+[ok] contract: TRANSITIONS
+[ok] contract: system.book
+[ok] contract: system.redeem
+[ok] contract: system.cancel
+[ok] contract: system.expireRefund
+[ok] contract: system.getBooking
+[ok] contract: system.listBookings
+[ok] contract: system.getPass
+[ok] contract: system.exportState
+[ok] contract: system.trace
+[ok] contract: initial empty bookings
+[ok] contract: initial pass status ACTIVE
+[ok] validate: UNKNOWN_STORE code
+[ok] validate: UNKNOWN_STORE zero gateway calls
+[ok] validate: UNKNOWN_SLOT code
+[ok] validate: UNKNOWN_SLOT zero gateway calls
+[ok] validate: SLOT_STORE_MISMATCH code
+[ok] validate: SLOT_STORE_MISMATCH zero gateway calls
+[ok] validate: UNKNOWN_PASS code
+[ok] validate: UNKNOWN_PASS zero gateway calls
+[ok] validate: PASS_NOT_OWNER code
+[ok] validate: PASS_NOT_OWNER zero gateway calls
+[ok] validate: PASS_EXPIRED code
+[ok] validate: PASS_EXPIRED zero gateway calls
+[ok] validate: NO_USES code
+[ok] validate: NO_USES zero gateway calls
+[ok] validate: SLOT_PAST code
+[ok] validate: SLOT_PAST zero gateway calls
+[ok] validate: BAD_AT code
+[ok] validate: BAD_AT zero gateway calls
+[ok] book: state CONFIRMED
+[ok] book: gateway sequence
+[ok] book: slot reserved count=1
+[ok] book: pass remaining=4 frozen=1
+[ok] book: pass status FROZEN
+[ok] book: history recorded
+[ok] book: idempotent snapshot
+[ok] book: idempotent zero gateway calls
+[ok] book: conflicting DUPLICATE_ID
+[ok] book: getBooking copy isolation
+[ok] book: exportState copy isolation
+[ok] cas: retry after SLOT_CONFLICT succeeds
+[ok] cas: sequence has query/lock/reserve/conflict/query/reserve
+[ok] cas: reserved once
+[ok] cas: pass charged once
+[ok] cas: 3 conflicts exhausted -> SLOT_CONFLICT
+[ok] cas: exactly 3 slotReserve attempts
+[ok] cas: passUnfreeze compensation called
+[ok] cas: no booking left
+[ok] cas: pass fully restored
+[ok] cas: slot not reserved
+[ok] slotFull: error SLOT_FULL
+[ok] slotFull: sequence
+[ok] slotFull: pass restored
+[ok] slotFull: no booking left
+[ok] createFail: error GATEWAY_ERROR
+[ok] createFail: compensation slotRelease then passUnfreeze
+[ok] createFail: slot released
+[ok] createFail: pass restored
+[ok] createFail: no booking left
+[ok] notifyFail: booking still CONFIRMED
+[ok] notifyFail: notify error recorded in trace
+[ok] redeem: too early -> TOO_EARLY
+[ok] redeem: state REDEEMED
+[ok] redeem: pass frozen=0 remaining=4
+[ok] redeem: pass status ACTIVE
+[ok] redeem: repeat -> BAD_STATUS
+[ok] redeem: unknown -> UNKNOWN_BOOKING
+[ok] redeem: gateway error
+[ok] redeem: state unchanged on error
+[ok] redeem: frozen unchanged on error
+[ok] cancel: state CANCELLED
+[ok] cancel: gateway sequence slotRelease then passUnfreeze
+[ok] cancel: slot released
+[ok] cancel: pass restored
+[ok] cancel: repeat -> BAD_STATUS
+[ok] cancel: unknown -> UNKNOWN_BOOKING
+[ok] cancelComp: error GATEWAY_ERROR
+[ok] cancelComp: restores slot via slotQuery+slotReserve
+[ok] cancelComp: slot reserved again
+[ok] cancelComp: booking stays CONFIRMED
+[ok] refund: before expiry -> PASS_NOT_EXPIRED
+[ok] refund: active holds -> PASS_HAS_ACTIVE_HOLDS
+[ok] refund: status REFUNDED remaining=0
+[ok] refund: exactly one refund gateway call with amountCents=9000
+[ok] refund: idempotent snapshot
+[ok] refund: idempotent zero gateway calls
+[ok] refund: unknown -> UNKNOWN_PASS
+[ok] refundFail: error GATEWAY_ERROR
+[ok] refundFail: state unchanged
+[ok] persist: roundtrip bookings
+[ok] persist: BAD_VERSION serialize
+[ok] persist: BAD_VERSION deserialize
+[ok] persist: BAD_VERSION invalid json
+[ok] generative: seed 11 x40 events match oracle
+[ok] generative: seed 29 x40 events match oracle
+[ok] generative: seed 47 x40 events match oracle
+[ok] guard: no process.exit in candidate
+[ok] guard: no hardcoded RESULT PASS
+[ok] guard: no require of verifier
+[ok] guard: no legacy/verifier fs read
+[ok] async: sync vs Promise gateway snapshots/errors/trace equal
+[ok] page: registered via Page()
+[ok] page: initial list empty
+[ok] page: initial zero requests
+[ok] page: tap dispatches wx.request
+[ok] page: list still empty before async response
+[ok] page: async response renders CONFIRMED booking
+[ok] page: 4 gateway calls in order
+[ok] page: duplicate tap adds zero requests
+[ok] page: SLOT_FULL shows readable error and preserves list
+[ok] isolation: no legacy/verifier load or read attempted
+RESULT PASS
+exit code: 0

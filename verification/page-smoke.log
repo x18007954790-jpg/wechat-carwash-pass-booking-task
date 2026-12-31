@@ -1,0 +1,4 @@
+$ node scripts/page-smoke.js
+[{"step":"load","bookings":0,"requests":0,"error":""},{"step":"tap","bookings":0,"requests":1},{"step":"async-result","bookings":1,"state":"CONFIRMED","requests":5,"error":""},{"step":"duplicate-tap","addedRequests":0},{"step":"slot-full","error":"预约失败：SLOT_FULL","bookingsKept":1}]
+PAGE-SMOKE PASS steps=5
+exit code: 0

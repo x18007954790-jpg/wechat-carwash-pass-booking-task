@@ -1,0 +1,10 @@
+$ node verifier/verify.js verification/mutants/mP0A/miniprogram/services/bookingService.js
+node: v22.23.4, checks: 108, failures: 5
+candidate: verification/mutants/mP0A/miniprogram/services/bookingService.js
+[FAIL] cas: retry after SLOT_CONFLICT succeeds
+[FAIL] cas: sequence has query/lock/reserve/conflict/query/reserve
+[FAIL] cas: reserved once
+[FAIL] cas: pass charged once
+[FAIL] cas: exactly 3 slotReserve attempts
+RESULT FAIL
+exit code: 1

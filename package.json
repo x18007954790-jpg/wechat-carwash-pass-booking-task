@@ -1,0 +1,13 @@
+{
+  "name": "wechat-carwash-pass-booking-task",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ClawHunt 18729 task package: WeChat mini program multi-store car-wash pass booking, feature development",
+  "license": "MIT",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "verify": "node verifier/verify.js solution/miniprogram/services/bookingService.js",
+    "fixtures": "node verifier/verify.js --fixtures",
+    "mutants": "node scripts/make_mutants.js && node scripts/run_mutants.js"
+  }
+}

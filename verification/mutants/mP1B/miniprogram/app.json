@@ -1,0 +1,5 @@
+{
+  "pages": ["pages/booking/booking"],
+  "window": { "navigationBarTitleText": "多门店洗车次卡预约（虚构示例）" },
+  "sitemapLocation": "sitemap.json"
+}

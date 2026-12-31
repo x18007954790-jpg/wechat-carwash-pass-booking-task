@@ -1,0 +1,170 @@
+{
+  "steps": [
+    {
+      "name": "1 empty-bookings",
+      "result": []
+    },
+    {
+      "name": "2 first-booking",
+      "result": {
+        "bookingId": "BK-S1",
+        "customerId": "C-01",
+        "storeId": "ST-EAST",
+        "slotId": "SL-E1",
+        "passId": "P-1001",
+        "state": "CONFIRMED",
+        "createdAt": 1797645600000,
+        "updatedAt": 1797645600000,
+        "history": [
+          {
+            "state": "CONFIRMED",
+            "at": 1797645600000
+          }
+        ],
+        "input": {
+          "bookingId": "BK-S1",
+          "customerId": "C-01",
+          "passId": "P-1001",
+          "storeId": "ST-EAST",
+          "slotId": "SL-E1",
+          "at": 1797645600000
+        }
+      }
+    },
+    {
+      "name": "3 first-booking-pass",
+      "result": {
+        "passId": "P-1001",
+        "customerId": "C-01",
+        "totalUses": 5,
+        "remainingUses": 4,
+        "frozenUses": 1,
+        "expiresAt": "2026-12-31T16:00:00Z",
+        "unitPriceCents": 1800,
+        "version": 2,
+        "history": [
+          {
+            "status": "FROZEN",
+            "at": 1797645600000
+          }
+        ],
+        "status": "FROZEN"
+      }
+    },
+    {
+      "name": "4 duplicate-tap-idempotent",
+      "result": {
+        "bookingId": "BK-S1",
+        "addedRequests": 0
+      }
+    },
+    {
+      "name": "5 slot-capacity",
+      "result": {
+        "capacity": 2,
+        "reserved": 1,
+        "version": 2
+      }
+    },
+    {
+      "name": "6 redeem-too-early",
+      "result": "TOO_EARLY"
+    },
+    {
+      "name": "7 cancel-second-booking",
+      "result": {
+        "bookingId": "BK-S2",
+        "customerId": "C-01",
+        "storeId": "ST-EAST",
+        "slotId": "SL-E2",
+        "passId": "P-1001",
+        "state": "CANCELLED",
+        "createdAt": 1797645600000,
+        "updatedAt": 1797645601000,
+        "history": [
+          {
+            "state": "CONFIRMED",
+            "at": 1797645600000
+          },
+          {
+            "state": "CANCELLED",
+            "at": 1797645601000
+          }
+        ],
+        "input": {
+          "bookingId": "BK-S2",
+          "customerId": "C-01",
+          "passId": "P-1001",
+          "storeId": "ST-EAST",
+          "slotId": "SL-E2",
+          "at": 1797645600000
+        }
+      }
+    },
+    {
+      "name": "8 redeem-success",
+      "result": {
+        "bookingId": "BK-S1",
+        "customerId": "C-01",
+        "storeId": "ST-EAST",
+        "slotId": "SL-E1",
+        "passId": "P-1001",
+        "state": "REDEEMED",
+        "createdAt": 1797645600000,
+        "updatedAt": 1797727800000,
+        "history": [
+          {
+            "state": "CONFIRMED",
+            "at": 1797645600000
+          },
+          {
+            "state": "REDEEMED",
+            "at": 1797727800000
+          }
+        ],
+        "input": {
+          "bookingId": "BK-S1",
+          "customerId": "C-01",
+          "passId": "P-1001",
+          "storeId": "ST-EAST",
+          "slotId": "SL-E1",
+          "at": 1797645600000
+        }
+      }
+    },
+    {
+      "name": "9 fail-path-error-codes",
+      "result": {
+        "fillLastBay": "OK",
+        "slotFull": "SLOT_FULL",
+        "unknownPass": "UNKNOWN_PASS",
+        "repeatRedeem": "BAD_STATUS"
+      }
+    },
+    {
+      "name": "10 refund-expired-pass",
+      "result": {
+        "passId": "P-1003",
+        "customerId": "C-03",
+        "totalUses": 2,
+        "remainingUses": 0,
+        "frozenUses": 0,
+        "expiresAt": "2026-12-18T16:00:00Z",
+        "unitPriceCents": 1500,
+        "version": 2,
+        "history": [
+          {
+            "status": "REFUNDED",
+            "at": 1798761600000,
+            "amountCents": 3000
+          }
+        ],
+        "status": "REFUNDED"
+      }
+    }
+  ],
+  "environment": {
+    "node": "v22.23.4"
+  },
+  "generatedAt": "2026-12-31T07:55:36.460Z"
+}

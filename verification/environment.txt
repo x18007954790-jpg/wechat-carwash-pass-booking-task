@@ -1,0 +1,8 @@
+date: 2026-12-31T07:55:27Z
+os: MINGW64_NT-10.0-26300 3.6.9-b4195d69.x86_64 x86_64 (host name omitted)
+node: v22.23.4
+git: git version 2.55.0.windows.3
+python: Python 3.13.14
+delivery root: <delivery-root> (all paths in logs are relative to it)
+npm dependencies: none (Node.js built-ins only)
+network used by checks: none (deterministic injected gateway; page smoke stubs wx.request)

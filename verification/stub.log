@@ -1,0 +1,17 @@
+$ node verifier/verify.js workspace/miniprogram/services/bookingService.js
+node: v22.23.4, checks: 18, failures: 14
+candidate: workspace/miniprogram/services/bookingService.js
+[FAIL] contract: STATES
+[FAIL] contract: PASS_STATES
+[FAIL] contract: TRANSITIONS
+[FAIL] contract: system.book
+[FAIL] contract: system.redeem
+[FAIL] contract: system.cancel
+[FAIL] contract: system.expireRefund
+[FAIL] contract: system.getBooking
+[FAIL] contract: system.listBookings
+[FAIL] contract: system.getPass
+[FAIL] contract: system.exportState
+[FAIL] contract: system.trace
+RESULT FAIL
+exit code: 1

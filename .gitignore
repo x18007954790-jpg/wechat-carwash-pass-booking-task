@@ -1,0 +1,5 @@
+# four-gates.log embeds the local self-check HEAD hash, so committing it would
+# change the hash it prints; it is generated after the commit on a clean tree
+# and shipped in the published package.
+verification/four-gates.log
+verification/.tmp-*

@@ -1,0 +1,11 @@
+$ node verifier/verify.js verification/mutants/mP1D/miniprogram/services/bookingService.js
+node: v22.23.4, checks: 108, failures: 6
+candidate: verification/mutants/mP1D/miniprogram/services/bookingService.js
+[FAIL] refund: active holds -> PASS_HAS_ACTIVE_HOLDS
+[FAIL] refund: status REFUNDED remaining=0
+[FAIL] refund: exactly one refund gateway call with amountCents=9000
+[FAIL] refund: idempotent zero gateway calls
+[FAIL] generative: seed 29 x40 events match oracle -> 12 mismatches
+[FAIL] generative: seed 47 x40 events match oracle -> 27 mismatches
+RESULT FAIL
+exit code: 1

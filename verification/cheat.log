@@ -1,0 +1,5 @@
+$ node verifier/verify.js verifier/cheat-impl.js
+candidate: verifier/cheat-impl.js
+load failed: FORBIDDEN_DEPENDENCY
+RESULT FAIL
+exit code: 1
