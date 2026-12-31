@@ -1,5 +1,5 @@
 $ node verifier/verify.js solution/miniprogram/services/bookingService.js --verbose
-node: v22.23.4, checks: 142, failures: 0
+node: v22.23.4, checks: 148, failures: 0
 candidate: solution/miniprogram/services/bookingService.js
 [ok] contract: export createBookingSystem
 [ok] contract: export serializeState
@@ -133,6 +133,11 @@ candidate: solution/miniprogram/services/bookingService.js
 [ok] async-contract: cancelOk returns Promise (OK) -> thenable=true, code=OK
 [ok] async-contract: redeemOk returns Promise (OK) -> thenable=true, code=OK
 [ok] async-contract: refundOk returns Promise (OK) -> thenable=true, code=OK
+[ok] detect: native AsyncFunction gateway always returns Promise (no hint)
+[ok] detect: native AsyncFunction gateway zero construction calls
+[ok] detect: real wxGateway returns Promise with no hint and zero construction requests
+[ok] detect: official async gateway has no ghost trace immediately or after tick
+[ok] detect: official sync gateway has zero construction calls and trace
 [ok] page: registered via Page()
 [ok] page: initial list empty
 [ok] page: initial zero requests
@@ -143,5 +148,6 @@ candidate: solution/miniprogram/services/bookingService.js
 [ok] page: duplicate tap adds zero requests
 [ok] page: SLOT_FULL shows readable error and preserves list
 [ok] isolation: no legacy/verifier load or read attempted
+[ok] runtime: no unhandled Promise rejections
 RESULT PASS
 exit code: 0

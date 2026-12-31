@@ -31,7 +31,7 @@
 **网关两种形态（都必须支持）**：
 - **同步网关**：方法同步返回 `{ ok: true, ... }` 或同步抛出带 `code` 的错误；`book/redeem/cancel/expireRefund` 同步返回快照或同步抛出 `code` 错误。
 - **Promise 网关**：同一组方法返回 Promise（真实 `wx.request` 的形状）；上述四个方法**无论走成功、幂等早返还是前置校验失败，都必须返回 Promise**，resolve 为同样的快照、reject 为同样的 `code` 错误（调用方可以无条件 `.then/.catch`，不得出现同步抛错或返回普通对象）。`getBooking/listBookings/getPass/exportState/trace` 在两种形态下都是同步返回。
-- 可选参数 `asyncGateway: true` 可显式声明 Promise 网关（页面用它避免构造期探测请求）；不传时候选须自行判定网关形态，判定过程不得改变网关 trace 或触发业务请求。
+- **网关形态判定契约（无副作用）**：构造 `createBookingSystem` 时**不得调用任何网关方法**，不得改变网关 trace 或触发业务请求。候选须依据纯元数据判定 Promise 网关：显式选项 `asyncGateway: true`、网关对象标记 `async: true`（或 `isAsync` / `__clawhuntAsync`）、或网关方法为原生 `AsyncFunction`（`constructor.name === 'AsyncFunction'`）。本包 `verifier/gateway.js` 的 `makeAsyncGateway` 与 `adapters/wxGateway.js` 的 `createMiniProgramGateway` 均带 `async: true` 标记；页面用默认参数即可正常工作。若一个 Promise 网关既无标记、方法又不是 `AsyncFunction` 且不传 `asyncGateway: true`，则无法无副作用判定，按同步网关处理。
 
 网关方法清单与参数：
 `slotQuery({storeId, slotId, at})` → `{ok:true, capacity, reserved, version, startsAt}`；

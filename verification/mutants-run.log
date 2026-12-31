@@ -1,9 +1,9 @@
 $ node scripts/run_mutants.js
-mP0A [P0] RESULT FAIL | node: v22.23.4, checks: 133, failures: 5 | remove CAS retry on SLOT_CONFLICT
-mP0B [P0] RESULT FAIL | node: v22.23.4, checks: 133, failures: 10 | remove passUnfreeze compensation on slot contention/SLOT_FULL
-mP1A [P1] RESULT FAIL | node: v22.23.4, checks: 133, failures: 2 | remove slotRelease compensation on bookingCreate failure
-mP1B [P1] RESULT FAIL | node: v22.23.4, checks: 133, failures: 1 | disable Promise gateway driver branch
-mP1C [P1] RESULT FAIL | node: v22.23.4, checks: 133, failures: 8 | remove TOO_EARLY redeem window check
-mP1D [P1] RESULT FAIL | node: v22.23.4, checks: 133, failures: 7 | remove PASS_HAS_ACTIVE_HOLDS refund guard
+mP0A [P0] RESULT FAIL | node: v22.23.4, checks: 139, failures: 5 | remove CAS retry on SLOT_CONFLICT
+mP0B [P0] RESULT FAIL | node: v22.23.4, checks: 139, failures: 10 | remove passUnfreeze compensation on slot contention/SLOT_FULL
+mP1A [P1] RESULT FAIL | node: v22.23.4, checks: 139, failures: 2 | remove slotRelease compensation on bookingCreate failure
+mP1B [P1] RESULT FAIL | node: v22.23.4, checks: 139, failures: 2 | disable Promise gateway driver branch
+mP1C [P1] RESULT FAIL | node: v22.23.4, checks: 139, failures: 8 | remove TOO_EARLY redeem window check
+mP1D [P1] RESULT FAIL | node: v22.23.4, checks: 139, failures: 7 | remove PASS_HAS_ACTIVE_HOLDS refund guard
 MUTATION PASS (6/6 intercepted)
 exit code: 0

@@ -1,5 +1,5 @@
 $ node verifier/verify.js verification/mutants/mP0A/miniprogram/services/bookingService.js
-node: v22.23.4, checks: 133, failures: 5
+node: v22.23.4, checks: 139, failures: 5
 candidate: verification/mutants/mP0A/miniprogram/services/bookingService.js
 [FAIL] cas: retry after SLOT_CONFLICT succeeds
 [FAIL] cas: sequence has query/lock/reserve/conflict/query/reserve

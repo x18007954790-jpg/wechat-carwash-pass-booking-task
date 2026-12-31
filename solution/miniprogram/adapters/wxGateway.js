@@ -54,6 +54,7 @@ function createMiniProgramGateway(wx) {
     });
   });
   return {
+    async: true,
     slotQuery: p => request('slotQuery', p),
     slotReserve: p => request('slotReserve', p),
     passLock: p => request('passLock', p),

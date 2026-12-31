@@ -117,7 +117,7 @@ function makeGateway(seed, opts) {
 
 function makeAsyncGateway(sync) {
   const wrap = fn => (...args) => Promise.resolve().then(() => fn(...args));
-  const out = { trace: sync.trace, slotState: sync.slotState, passState: sync.passState, bumpSlot: sync.bumpSlot };
+  const out = { async: true, trace: sync.trace, slotState: sync.slotState, passState: sync.passState, bumpSlot: sync.bumpSlot };
   for (const name of ['slotQuery', 'slotReserve', 'passLock', 'bookingCreate',
     'slotRelease', 'passUnfreeze', 'passRedeem', 'refund', 'notify']) {
     out[name] = wrap(sync[name]);

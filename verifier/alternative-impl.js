@@ -26,16 +26,8 @@ function drive(gen) {
 function detectAsync(gateway, hint) {
   if (typeof hint === 'boolean') return hint;
   if (!gateway || typeof gateway.slotQuery !== 'function') return false;
-  if (Array.isArray(gateway.trace)) {
-    const before = gateway.trace.length;
-    try {
-      const out = gateway.slotQuery({ storeId: '__probe__', slotId: '__probe__', at: 1 });
-      gateway.trace.length = before;
-      if (out && typeof out.then === 'function') { out.catch(() => {}); return true; }
-      return false;
-    } catch (_) { gateway.trace.length = before; return false; }
-  }
-  return /Promise/.test(String(gateway.slotQuery));
+  if (gateway.async === true || gateway.isAsync === true || gateway.__clawhuntAsync === true) return true;
+  return !!(gateway.slotQuery.constructor && gateway.slotQuery.constructor.name === 'AsyncFunction');
 }
 
 class BookingEngine {

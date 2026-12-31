@@ -1,5 +1,5 @@
 $ node verifier/verify.js verification/mutants/mP1D/miniprogram/services/bookingService.js
-node: v22.23.4, checks: 133, failures: 7
+node: v22.23.4, checks: 139, failures: 7
 candidate: verification/mutants/mP1D/miniprogram/services/bookingService.js
 [FAIL] refund: active holds -> PASS_HAS_ACTIVE_HOLDS
 [FAIL] refund: status REFUNDED remaining=0

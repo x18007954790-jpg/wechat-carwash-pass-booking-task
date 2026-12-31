@@ -1,5 +1,5 @@
 $ node verifier/verify.js verification/mutants/mP1A/miniprogram/services/bookingService.js
-node: v22.23.4, checks: 133, failures: 2
+node: v22.23.4, checks: 139, failures: 2
 candidate: verification/mutants/mP1A/miniprogram/services/bookingService.js
 [FAIL] createFail: compensation slotRelease then passUnfreeze
 [FAIL] createFail: slot released

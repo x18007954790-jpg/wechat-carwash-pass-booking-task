@@ -17,6 +17,7 @@ const SEED = require(path.join(ROOT, 'workspace/miniprogram/data/seed-v1.json'))
 const { makeGateway, makeAsyncGateway } = require('./gateway');
 const { makeEvents } = require('./generator');
 const { makeOracle } = require('./oracle');
+const { createMiniProgramGateway } = require(path.join(ROOT, 'workspace/miniprogram/adapters/wxGateway'));
 
 const VERIFIER_DIR = path.join(ROOT, 'verifier');
 const SOLUTION_DIR = path.join(ROOT, 'solution');
@@ -25,6 +26,10 @@ const T_REDEEM = Date.parse('2026-12-20T00:50:00Z');
 const T_EXPIRE = Date.parse('2027-01-01T00:00:00Z');
 
 const checks = [];
+const unhandledRejections = [];
+process.on('unhandledRejection', reason => {
+  if (unhandledRejections.length < 20) unhandledRejections.push((reason && reason.code) || String(reason));
+});
 function check(name, ok, detail) { checks.push({ name, ok: !!ok, detail: detail || '' }); }
 function codeOf(fn) {
   try { fn(); return 'NO_THROW'; } catch (e) { return (e && e.code) || 'NO_CODE'; }
@@ -444,6 +449,79 @@ function runSuite(mod, entryAbs) {
   };
   runSuite._asyncContract = asyncContract;
 
+  // Side-effect-free Promise gateway detection: no gateway method may be
+  // invoked at construction, and both native AsyncFunction gateways and the
+  // package's own wxGateway must be recognised without an explicit hint.
+  const asyncDetection = async () => {
+    const out = {};
+    const thenable = v => !!(v && typeof v.then === 'function');
+    // A) native AsyncFunction gateway without trace or hint
+    {
+      let calls = 0;
+      const base = makeGateway(SEED), g = {};
+      for (const n of ['slotQuery', 'slotReserve', 'passLock', 'bookingCreate',
+        'slotRelease', 'passUnfreeze', 'passRedeem', 'refund', 'notify']) {
+        g[n] = async (...args) => { calls++; return base[n](...args); };
+      }
+      const sys = mod.createBookingSystem({ gateway: g, seed: SEED });
+      out.nativeConstructCalls = calls;
+      const first = safeBook(sys); out.nativeFirst = thenable(first);
+      if (out.nativeFirst) await first.catch(() => {});
+      const retry = safeBook(sys); out.nativeRetry = thenable(retry);
+      if (out.nativeRetry) await retry.catch(() => {});
+      let invalid = false;
+      try {
+        const p = safeBook(sys, { bookingId: 'BK-DET2', storeId: 'NOPE' });
+        invalid = thenable(p);
+        if (invalid) await p.catch(() => {});
+      } catch (_) { invalid = false; }
+      out.nativeInvalid = invalid;
+    }
+    // B) real createMiniProgramGateway without hint
+    {
+      let wxCalls = 0;
+      const wx = { request(opts) {
+        wxCalls++;
+        const p = opts.data || {};
+        let data;
+        if (p.action === 'slotQuery') data = { ok: true, capacity: 2, reserved: 0, version: 1, startsAt: Date.parse('2026-12-20T01:00:00Z') };
+        else if (p.action === 'passLock') data = { ok: true, version: 2, frozenUses: 1, remainingUses: 4 };
+        else if (p.action === 'slotReserve') data = { ok: true, version: 2 };
+        else if (p.action === 'bookingCreate') data = { ok: true, createdAt: p.at };
+        else data = { ok: true };
+        setTimeout(() => opts.success({ statusCode: 200, data }), 0);
+      } };
+      const gw = createMiniProgramGateway(wx);
+      const sys = mod.createBookingSystem({ gateway: gw, seed: SEED });
+      out.wxConstructCalls = wxCalls;
+      const first = safeBook(sys);
+      if (thenable(first)) await first.catch(() => {});
+      const retry = safeBook(sys);
+      out.wxRetry = thenable(retry);
+      if (out.wxRetry) await retry.catch(() => {});
+    }
+    // C) official async gateway: no ghost trace immediately or after a tick
+    {
+      const base = makeGateway(SEED), gw = makeAsyncGateway(base);
+      mod.createBookingSystem({ gateway: gw, seed: SEED });
+      out.asyncTraceImmediate = base.trace.length;
+      await new Promise(r => setImmediate(r));
+      out.asyncTraceAfterTick = base.trace.length;
+    }
+    // D) official sync gateway: zero construction calls
+    {
+      const base = makeGateway(SEED);
+      let calls = 0;
+      const oq = base.slotQuery;
+      base.slotQuery = a => { calls++; return oq(a); };
+      mod.createBookingSystem({ gateway: base, seed: SEED });
+      out.syncConstructCalls = calls;
+      out.syncTraceLen = base.trace.length;
+    }
+    return out;
+  };
+  runSuite._asyncDetection = asyncDetection;
+
   // ---- 8. Generative regression against independent oracle ----
   for (const seedNum of [0, 11, 29, 47, 101, 257]) {
     const events = makeEvents(seedNum, 40, SEED);
@@ -564,6 +642,18 @@ async function runAsyncChecks() {
         r[name] ? ('thenable=' + r[name].thenable + ', code=' + r[name].code) : 'missing');
     }
   }
+  if (runSuite._asyncDetection && checks.filter(c => c.ok).length > 20) {
+    const d = await runSuite._asyncDetection();
+    check('detect: native AsyncFunction gateway always returns Promise (no hint)',
+      !!(d.nativeFirst && d.nativeRetry && d.nativeInvalid));
+    check('detect: native AsyncFunction gateway zero construction calls', d.nativeConstructCalls === 0);
+    check('detect: real wxGateway returns Promise with no hint and zero construction requests',
+      !!(d.wxRetry && d.wxConstructCalls === 0));
+    check('detect: official async gateway has no ghost trace immediately or after tick',
+      d.asyncTraceImmediate === 0 && d.asyncTraceAfterTick === 0);
+    check('detect: official sync gateway has zero construction calls and trace',
+      d.syncConstructCalls === 0 && d.syncTraceLen === 0);
+  }
 }
 
 async function main() {
@@ -593,6 +683,8 @@ async function main() {
   }
   check('isolation: no legacy/verifier load or read attempted', guard.hits.length === 0,
     guard.hits.slice(0, 3).join(', '));
+  check('runtime: no unhandled Promise rejections', unhandledRejections.length === 0,
+    unhandledRejections.slice(0, 3).join(', '));
   guard.restore();
   const failures = checks.filter(c => !c.ok);
   console.log('node: ' + process.version + ', checks: ' + checks.length + ', failures: ' + failures.length);
@@ -628,6 +720,7 @@ async function fixtures() {
       await runAsyncChecks();
       if (label === 'reference solution' || label === 'alternative implementation') await runPageChecks();
       check('isolation: no legacy/verifier load or read attempted', guard.hits.length === 0);
+      check('runtime: no unhandled Promise rejections', unhandledRejections.length === 0);
       gotPass = checks.filter(c => !c.ok).length === 0;
       errMsg = checks.filter(c => !c.ok).slice(0, 2).map(c => c.name).join('; ');
     } catch (e) {

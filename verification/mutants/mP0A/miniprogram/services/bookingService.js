@@ -20,31 +20,18 @@ function drive(gen) {
 }
 
 /**
- * Detect a Promise gateway without side effects on trace or wx.request:
- * for scripted gateways (which expose a trace array), one read-only probe to
- * an unknown slot determines the shape and the probe trace entry is removed;
- * the page passes the explicit asyncGateway hint to avoid any probe request.
+ * Detect a Promise gateway purely from side-effect-free metadata: an explicit
+ * asyncGateway option, an `async: true` (or isAsync / __clawhuntAsync) marker
+ * on the gateway object, or native AsyncFunction methods. Never invokes any
+ * gateway method at construction time, so no business request or trace entry
+ * is created before the caller actually uses the system.
  */
 function detectAsyncGateway(gateway, opts) {
   const o = opts || {};
   if (typeof o.asyncGateway === 'boolean') return o.asyncGateway;
   if (!gateway || typeof gateway.slotQuery !== 'function') return false;
-  if (Array.isArray(gateway.trace)) {
-    const before = gateway.trace.length;
-    try {
-      const out = gateway.slotQuery({ storeId: '__probe__', slotId: '__probe__', at: 1 });
-      gateway.trace.length = before;
-      if (out && typeof out.then === 'function') {
-        out.catch(() => {});
-        return true;
-      }
-      return false;
-    } catch (_) {
-      gateway.trace.length = before;
-      return false;
-    }
-  }
-  return /Promise/.test(String(gateway.slotQuery));
+  if (gateway.async === true || gateway.isAsync === true || gateway.__clawhuntAsync === true) return true;
+  return !!(gateway.slotQuery.constructor && gateway.slotQuery.constructor.name === 'AsyncFunction');
 }
 
 function createBookingSystem({ gateway, seed, state, asyncGateway }) {

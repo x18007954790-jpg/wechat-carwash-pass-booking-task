@@ -1,18 +1,7 @@
 $ node verifier/verify.js verification/mutants/mP1B/miniprogram/services/bookingService.js
-node: v22.23.4, checks: 133, failures: 1
+node: v22.23.4, checks: 139, failures: 2
 candidate: verification/mutants/mP1B/miniprogram/services/bookingService.js
 [FAIL] async: sync vs Promise gateway snapshots/errors/trace equal
+[FAIL] runtime: no unhandled Promise rejections -> SLOT_CONFLICT, SLOT_CONFLICT, SLOT_CONFLICT
 RESULT FAIL
-<delivery-root>\verifier\gateway.js:23
-  function err(code) { const e = new Error(code); e.code = code; return e; }
-                                 ^
-
-Error: SLOT_CONFLICT
-    at err (<delivery-root>\verifier\gateway.js:23:34)
-    at slotReserve (<delivery-root>\verifier\gateway.js:56:68)
-    at <delivery-root>\verifier\gateway.js:119:64 {
-  code: 'SLOT_CONFLICT'
-}
-
-Node.js v22.23.4
 exit code: 1

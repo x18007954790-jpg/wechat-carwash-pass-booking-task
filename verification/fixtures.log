@@ -1,9 +1,9 @@
 $ node verifier/verify.js --fixtures
-[expected] reference solution -> PASS (checks=142, failures=0)
-[expected] alternative implementation -> PASS (checks=142, failures=0)
-[expected] incomplete implementation -> FAIL (checks=133, failures=19, contract: initial pass status ACTIVE; cas: retry after SLOT_CONFLICT succeeds)
+[expected] reference solution -> PASS (checks=148, failures=0)
+[expected] alternative implementation -> PASS (checks=148, failures=0)
+[expected] incomplete implementation -> FAIL (checks=139, failures=21, contract: initial pass status ACTIVE; cas: retry after SLOT_CONFLICT succeeds)
 [expected] static cheat (require verifier) -> FAIL (checks=0, failures=0, FORBIDDEN_DEPENDENCY)
 [expected] dynamic cheat (computed path) -> FAIL (checks=0, failures=0, FORBIDDEN_DEPENDENCY)
-[expected] initial workspace stub -> FAIL (checks=18, failures=14, contract: STATES; contract: PASS_STATES)
+[expected] initial workspace stub -> FAIL (checks=19, failures=14, contract: STATES; contract: PASS_STATES)
 FIXTURES PASS (6 cases)
 exit code: 0
