@@ -76,7 +76,7 @@ GUI/微信开发者工具实机运行：**未验**。本包为无头纯 JS 评�
 
 ## 干净克隆与 commit 口径
 
-本机自检交付目录是 git 仓库，`git status --porcelain` 为空；本机修订版内容提交 HEAD=`PENDING_CONTENT_HEAD`（提交后回填完整 hash）。`VERIFICATION.md` 记录该内容提交作为当前 HEAD 的祖先；`tools/verify_delivery.py` 的「VERIFICATION 记录 HEAD」闸门接受「记录 commit 是当前 HEAD 的祖先」，完整克隆（不加 `--depth`）下该判定通过。`LICENSE` 全文、`PROVENANCE.md`、`SOURCES.md` 齐备；文档只保留一套结论：检查程序通过 ≠ 用户可见行为通过；界面类结论只在「真实行为证据」一节给出一次，无相互矛盾的口径。
+本机自检交付目录是 git 仓库，`git status --porcelain` 为空；本机修订版内容提交 HEAD=`ded66a899687bc44306b1e9b380ba50a06de41b3`（提交后回填完整 hash）。`VERIFICATION.md` 记录该内容提交作为当前 HEAD 的祖先；`tools/verify_delivery.py` 的「VERIFICATION 记录 HEAD」闸门接受「记录 commit 是当前 HEAD 的祖先」，完整克隆（不加 `--depth`）下该判定通过。`LICENSE` 全文、`PROVENANCE.md`、`SOURCES.md` 齐备；文档只保留一套结论：检查程序通过 ≠ 用户可见行为通过；界面类结论只在「真实行为证据」一节给出一次，无相互矛盾的口径。
 
 ## 交付定位
 
