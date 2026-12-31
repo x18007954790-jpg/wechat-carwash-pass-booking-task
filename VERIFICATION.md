@@ -64,7 +64,7 @@ GUI/微信开发者工具实机运行：**未验**。本包为无头纯 JS 评�
 
 ## 四闸门自检结论
 
-`python tools/verify_delivery.py .` 本机实测在提交后工作树干净时执行，结果：`15/15 通过, 0 项必补, 0 项建议`（退出码 0）。`tools/verify_delivery.py` 随包放在 `tools/`，在完整克隆上可离线复跑；`verification/four-gates.log` 因含本机 HEAD 由 `.gitignore` 排除，仅本地提供，不在公开仓库中。`bash scripts/run-verification.sh` 只重跑各项检查日志；需要连四闸门一起跑时用 `RUN_FOUR_GATES=1 bash scripts/run-verification.sh`（重新生成期间工作树会变脏）。
+`python tools/verify_delivery.py .` 本机实测在提交后工作树干净时执行，结果：`13/14 通过, 0 项必补, 1 项建议`（退出码 0；唯一 WARN 是「README 面向使用者」软性建议——快速开始里含 `verifier/verify.js` 路径词，README 开头已先讲用户与场景，不影响通过）。`tools/verify_delivery.py` 随包放在 `tools/`，在完整克隆上可离线复跑；`verification/four-gates.log` 因含本机 HEAD 由 `.gitignore` 排除，仅本地提供，不在公开仓库中。`bash scripts/run-verification.sh` 只重跑各项检查日志；需要连四闸门一起跑时用 `RUN_FOUR_GATES=1 bash scripts/run-verification.sh`（重新生成期间工作树会变脏）。
 
 ## 证据卫生
 
